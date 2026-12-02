@@ -49,7 +49,8 @@ A standalone copy is in [`v2-dashboard-prototype.html`](v2-dashboard-prototype.h
 - **Tabs along the top**: `1` Scan · `2` Running · `3` History · `4` Targets · `5` Tools · `6` AI · `7` Settings.
 - The line above the status bar always shows the keys for the current screen, and every key hint is clickable.
 - `ctrl+k` opens the command palette anywhere. `?` shows help. `esc` goes back.
-- The status bar shows running scans, current request rate, scope mode, AI spend, and messages (with an action button when useful, like "view report" when a scan finishes).
+- The status bar shows running scans, request rate, AI spend, and messages (with an action button when useful, like "view report" when a scan finishes).
+- No explanatory text on screen: only labels, data and controls. Help lives behind `?`.
 - Text fields work like a terminal input: click or press a key to focus, `enter` to submit, `esc` to leave.
 
 ### Screens

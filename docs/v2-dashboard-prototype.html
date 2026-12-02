@@ -58,8 +58,7 @@ body{background:var(--desk); color:var(--note); font-family:var(--sans)}
 
 <div class="desk">
   <header class="note">
-    <p><strong>ReconForge v2</strong> · terminal prototype</p>
-    <p>This is what the CLI will look like in your terminal, drawn here in the browser. Click anything and scroll lists with the mouse. Nothing is scanned; all data is sample data.</p>
+    <p><strong>ReconForge v2</strong> · prototype · sample data</p>
   </header>
   <div class="win" id="win">
     <div class="wbar" id="wtitle">~/hunting — reconforge</div>
@@ -119,11 +118,11 @@ const MODULES = {
 const MOD_ORDER = Object.keys(MODULES);
 const LEVELS = ["passive", "light", "normal", "deep"];
 const PRESETS = [
-  {id:"passive", name:"Passive", short:"public sources only, sends nothing to the target", mods:["passive.subdomains","passive.urls","score"], est:"~40 s"},
-  {id:"quick", name:"Quick", short:"live hosts and web apps on ports 80 and 443", mods:["passive.subdomains","dns.resolve","scope.gate","http.probe","tech.detect","score"], est:"~2 min"},
-  {id:"standard", name:"Standard", short:"top 100 ports, web apps, TLS, takeovers, AI triage", mods:["passive.subdomains","dns.resolve","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","score","ai.triage"], est:"~6 min"},
-  {id:"deep", name:"Deep", short:"adds brute force, top 1000 ports, JS analysis, screenshots", mods:["passive.subdomains","passive.urls","dns.resolve","dns.brute","dns.permute","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","js.extract","screenshot","score","ai.triage"], est:"~40 min", lvl:3},
-  {id:"custom", name:"Custom", short:"pick the steps yourself", mods:null, est:"depends"},
+  {id:"passive", name:"Passive", short:"no traffic to the target", mods:["passive.subdomains","passive.urls","score"], est:"~40 s"},
+  {id:"quick", name:"Quick", short:"live hosts, web on 80/443", mods:["passive.subdomains","dns.resolve","scope.gate","http.probe","tech.detect","score"], est:"~2 min"},
+  {id:"standard", name:"Standard", short:"top 100 ports, web, TLS, AI", mods:["passive.subdomains","dns.resolve","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","score","ai.triage"], est:"~6 min"},
+  {id:"deep", name:"Deep", short:"brute force, 1000 ports, JS", mods:["passive.subdomains","passive.urls","dns.resolve","dns.brute","dns.permute","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","js.extract","screenshot","score","ai.triage"], est:"~40 min", lvl:3},
+  {id:"custom", name:"Custom", short:"pick steps", mods:null, est:"depends"},
 ];
 const presetOf = id => PRESETS.find(p => p.id === id);
 const presetLevel = p => p.lvl != null ? p.lvl : p.mods ? Math.max(...p.mods.map(m => MODULES[m].lvl)) : null;
@@ -456,10 +455,10 @@ function drawStatus(b, y) {
   let x = 1;
   x = b.t(x, y, "●", act ? "bar a pulse" : "bar d") + 1;
   x = b.t(x, y, n ? `${n} running` : "idle", "bar");
-  if (W >= 62) { x = b.t(x, y, "  │  ", "bar d"); x = b.t(x, y, `${S.rateNow} req/s`, "bar"); x = b.t(x, y, "  │  ", "bar d"); x = b.t(x, y, "scope strict", "bar"); }
-  if (W >= 96) { x = b.t(x, y, "  │  ", "bar d"); x = b.t(x, y, `AI $${S.aiSpend.toFixed(2)} today`, "bar"); }
+  if (W >= 62) { x = b.t(x, y, "  │  ", "bar d"); x = b.t(x, y, `${S.rateNow} req/s`, "bar"); }
+  if (W >= 80) { x = b.t(x, y, "  │  ", "bar d"); x = b.t(x, y, `AI $${S.aiSpend.toFixed(2)}`, "bar"); }
   const m = S.msg && Date.now() < S.msg.until ? S.msg : null;
-  const text = m ? m.t : W >= 84 ? "mouse on · click anything" : "";
+  const text = m ? m.t : "";
   const act2 = m && m.act ? ` ${m.act.label} ` : "";
   const room = W - x - 4;
   if (room > 8 && (text || act2)) {
@@ -505,7 +504,7 @@ SCREENS.scan = (b, x, y, w, h) => {
     const lvl = presetLevel(p), locked = lvl != null && lvl > t.level, on = S.preset === p.id;
     radio(b, lx, ly, on, locked);
     b.t(lx + 4, ly, pad(p.name, 9), locked ? "d" : on ? "b" : "");
-    b.t(lx + 14, ly, clip(locked ? `blocked: ${S.target} allows up to ${LEVELS[t.level]}` : p.short, lw - 14), locked ? "r" : "m");
+    b.t(lx + 14, ly, clip(locked ? "blocked by target rules" : p.short, lw - 14), locked ? "r" : "m");
     b.zone(lx - 1, ly, lw + 2, 1, () => locked ? msg(`${S.target} allows up to ${LEVELS[t.level]} intensity. Change it in Targets.`, "y") : pickPreset(p.id));
   });
   if (S.preset === "custom") {
@@ -536,7 +535,7 @@ SCREENS.scan = (b, x, y, w, h) => {
       let cx = btn(b, lx + 7, ly, "-", () => setRate(-1));
       cx = b.t(cx + 1, ly, `${effRate()} req/s`, "b") + 1;
       cx = btn(b, cx, ly, "+", () => setRate(1));
-      b.t(cx + 2, ly, clip(`${S.target} allows up to ${t.rate}`, lw - (cx + 2 - lx)), "d");
+      b.t(cx + 2, ly, `max ${t.rate}`, "d");
     },
   ];
   cy = panel(b, x, cy, L, "Options", ol) + 1;
@@ -545,14 +544,14 @@ SCREENS.scan = (b, x, y, w, h) => {
   const need = requiredLevel(), blocked = need > t.level, p = presetOf(S.preset);
   let cx = btn(b, x + 1, cy, "Start scan  enter", startScan, blocked ? "btn d" : "pri");
   cx = btn(b, cx + 2, cy, "Dry run  d", openPlan);
-  const sum = `${p.name} on ${S.target} · ${mods.length} steps · ${p.mods ? p.est : "custom"} · max ${effRate()} req/s`;
+  const sum = `${mods.length} steps · ${p.mods ? p.est : "custom"}`;
   if (cx + 3 + sum.length <= x + L) b.t(cx + 3, cy, sum, "d"); else { cy++; b.t(x + 1, cy, clip(sum, L - 2), "d"); }
   if (blocked) { cy++; b.t(x + 1, cy, clip(`${S.target} allows up to ${LEVELS[t.level]} intensity; these steps need ${LEVELS[need]}.`, L - 2), "r"); }
   cy += 2;
 
   // right column: history + running
   let ry = two ? y : cy;
-  const hl = [(b, lx, ly, lw) => { const bx = btn(b, lx, ly, "Open history  h", () => go("history"), "btn a"); b.t(bx + 2, ly, clip(`${HISTORY.length} scans · ${new Set(HISTORY.map(s => s.target)).size} targets`, lw - (bx + 2 - lx)), "d"); }, null];
+  const hl = [(b, lx, ly) => btn(b, lx, ly, "Open history  h", () => go("history"), "btn a"), null];
   for (const s of HISTORY.slice(0, two ? 6 : 4)) hl.push((b, lx, ly, lw) => {
     b.t(lx, ly, "#" + s.id, "d"); b.t(lx + 5, ly, pad(s.target, 9), ""); b.t(lx + 15, ly, pad(s.preset, 9), "m"); b.segs(lx + 25, ly, changeSegs(s), lw - 25);
     b.zone(lx - 1, ly, lw + 2, 1, () => openReport(s.id));
@@ -568,7 +567,7 @@ SCREENS.scan = (b, x, y, w, h) => {
 };
 
 SCREENS.running = (b, x, y, w, h) => {
-  if (!RUNNING.length) return panel(b, x, y, Math.min(w, 70), "Running", [["Nothing is running. Scans you start show up here.", "m"], null,
+  if (!RUNNING.length) return panel(b, x, y, Math.min(w, 70), "Running", [["Nothing running.", "m"], null,
     (b, lx, ly) => { const cx = btn(b, lx, ly, "New scan  1", () => go("scan"), "pri"); btn(b, cx + 2, ly, "History  h", () => go("history")); }]);
   if (!RUNNING.find(r => r.id === S.runSel)) S.runSel = RUNNING[0].id;
   const r = RUNNING.find(q => q.id === S.runSel), t = TARGETS[r.target], two = w >= 100;
@@ -599,7 +598,6 @@ SCREENS.running = (b, x, y, w, h) => {
   cx = btn(b, cx + 1, cy, "-", () => scanRate(r, -1));
   cx = b.t(cx + 1, cy, `${r.rate} req/s`, "b");
   cx = btn(b, cx + 1, cy, "+", () => scanRate(r, 1));
-  if (rw >= 90) b.t(cx + 3, cy, clip(t.header ? `every request carries ${t.header}` : "no extra headers", rw - (cx + 3 - rx) - 1), "d");
   cy++;
   if (S.cancelAsk) {
     const q = `Cancel #${r.id}? What it found so far is kept. `;
@@ -609,8 +607,8 @@ SCREENS.running = (b, x, y, w, h) => {
     cy++;
   }
   // steps
-  const inner = rw - 4, bw = clamp(inner - 19 - 6 - 15 - (inner >= 86 ? 30 : 0), 8, 24), notes = inner - 19 - bw - 6 - 15 >= 14;
-  const sl = [(b, lx, ly) => { b.t(lx, ly, "STEP", "d"); b.t(lx + 19, ly, "PROGRESS", "d"); b.t(lx + 19 + bw + 6, ly, "FOUND", "d"); if (notes) b.t(lx + 19 + bw + 6 + 15, ly, "NOTES", "d"); }];
+  const inner = rw - 4, bw = clamp(inner - 19 - 6 - 15, 8, 40);
+  const sl = [(b, lx, ly) => { b.t(lx, ly, "STEP", "d"); b.t(lx + 19, ly, "PROGRESS", "d"); b.t(lx + 19 + bw + 6, ly, "FOUND", "d"); }];
   r.mods.forEach((m, i) => sl.push((b, lx, ly, lw) => {
     const prev = i ? r.mods[i - 1] : null, st = m.p >= 100 ? "done" : (!prev || prev.p >= 25) && m.p > 0 ? "go" : "wait";
     b.t(lx, ly, pad(m.id, 18), st === "wait" ? "m" : "");
@@ -618,9 +616,8 @@ SCREENS.running = (b, x, y, w, h) => {
     b.t(lx + 19 + bw + 1, ly, padL(st === "done" ? "done" : st === "wait" ? "wait" : Math.floor(m.p) + "%", 4), st === "done" ? "g" : st === "wait" ? "d" : "a");
     const M = MODULES[m.id], n = Math.round(M.n * (t.f || .2) * m.p / 100);
     b.t(lx + 19 + bw + 6, ly, pad(m.p > 0 ? `${n.toLocaleString()} ${M.u}` : "", 14), "");
-    if (notes) b.t(lx + 19 + bw + 6 + 15, ly, clip(M.note, lw - (19 + bw + 6 + 15)), "d");
   }));
-  cy = panel(b, rx, cy, rw, "Steps · they run at the same time and feed each other", sl);
+  cy = panel(b, rx, cy, rw, "Steps", sl);
   // live log
   const lh = two ? Math.max(4, y + h - cy) : 10, vis = lh - 2;
   const fl = r.feed.slice(0, vis).map(f => (b, lx, ly, lw) => {
@@ -654,9 +651,7 @@ SCREENS.history = (b, x, y, w, h) => {
   b.box(x, cy, w, bh, `History · ${rows.length} scan${rows.length === 1 ? "" : "s"}`);
   if (rows.length) table(b, x + 1, cy + 1, w - 2, bh - 2, cols, rows, {key:"hist", sel:S.hSel, onRow:(s, i) => { S.hSel = i; openReport(s.id); }});
   else b.t(x + 3, cy + 2, "No scans match these filters.", "m");
-  cy += bh;
-  b.t(x + 1, cy, clip("Click a scan to open its report. Changes compare with the last scan of the same target that ran the same steps.", w - 2), "d");
-  return cy + 1;
+  return cy + bh;
 };
 
 const RTABS = [["summary","Summary"],["changes","Changes"],["hosts","Hosts"],["tls","TLS"]];
@@ -692,9 +687,8 @@ SCREENS.report = (b, x, y, w, h) => {
   if (S.rtab === "summary") {
     b.segs(x + 1, cy, [[String(s.hosts), "b"], [" hosts   ", "d"], [String(s.services), "b"], [" services   ", "d"], [String(s.apps), "b"], [" web apps   ", "d"], [String(s.id === 142 ? 12 : Math.max(1, Math.round(s.apps / 5))), "b"], [" look-alike groups", "d"]], w - 2);
     cy++;
-    const since = s.since && findScan(s.since);
-    b.segs(x + 1, cy, s.since == null ? [[s.status === "done" ? "First scan of this target, so everything is new." : "No comparison for an unfinished scan.", "m"]] :
-      [[`vs #${s.since}${since ? " (" + since.started + ")" : ""}, the last ${s.preset} scan:  `, "m"], [`+${s.add} new  `, "g"], [`~${s.chg} changed  `, "s"], [`-${s.del} gone`, "r"]], w - 2);
+    b.segs(x + 1, cy, s.since == null ? [[s.status === "done" ? "first scan" : "not finished", "m"]] :
+      [[`vs #${s.since}  `, "m"], [`+${s.add} new  `, "g"], [`~${s.chg} changed  `, "s"], [`-${s.del} gone`, "r"]], w - 2);
     cy++;
     if (s.note) { b.t(x + 1, cy, clip(s.note, w - 2), "y"); cy++; }
     cy++;
@@ -720,7 +714,7 @@ SCREENS.report = (b, x, y, w, h) => {
   }
   if (S.rtab === "changes") {
     const d = diffFor(s);
-    if (!d.length) { b.t(x + 1, cy, s.since == null ? "Nothing to compare: first scan of this target, or it didn't finish." : "No changes since the last comparable scan.", "m"); return cy + 1; }
+    if (!d.length) { b.t(x + 1, cy, s.since == null ? "nothing to compare" : "no changes", "m"); return cy + 1; }
     return panel(b, x, cy, w, `Changes since #${s.since}`, d.map(c => (b, lx, ly, lw) => {
       b.t(lx, ly, c.k, (c.k === "+" ? "g" : c.k === "~" ? "s" : "r") + " b"); b.t(lx + 2, ly, pad(c.host, 26), ""); b.t(lx + 29, ly, clip(c.d, lw - 34), "m");
       if (c.s != null) b.t(lx + lw - 3, ly, padL(c.s, 3), scoreSt(c.s));
@@ -763,7 +757,7 @@ SCREENS.report = (b, x, y, w, h) => {
   // tls
   const c = A.filter(a => a.tls).sort((p, q) => p.tls.days - q.tls.days);
   const th = NARROW ? c.length + 3 : Math.min(bottom - cy, c.length + 3);
-  b.box(x, cy, w, th, "Certificates · soonest expiry first");
+  b.box(x, cy, w, th, "Certificates");
   table(b, x + 1, cy + 1, w - 2, th - 2, [
     {l:"host", w:28, k:a => a.host, flex:true}, {l:"issuer", w:15, k:a => a.tls.issuer, st:"m", drop:1},
     {l:"expires", w:10, k:a => [[`in ${a.tls.days}d`, a.tls.days <= 14 ? "r b" : a.tls.days <= 30 ? "y" : ""]]},
@@ -806,9 +800,9 @@ SCREENS.targets = (b, x, y, w, h) => {
     field(b, cx2 + 1, ly, lw - (cx2 - lx) - 9, "ruleAdd", {ph:"*.example.com, host, IP, CIDR", enter:addRule});
     btn(b, lx + lw - 6, ly, "add", addRule);
   });
-  sl.push(null, [["is this in scope?", "m"]], (b, lx, ly, lw) => field(b, lx, ly, lw, "scopeTest", {ph:"host, IP or URL"}));
+  sl.push(null, [["test", "m"]], (b, lx, ly, lw) => field(b, lx, ly, lw, "scopeTest", {ph:"host, IP or URL"}));
   sl.push(res.st === "empty" ? [[res.why, "d"]] : [[res.st === "in" ? "in scope" : "out of scope", (res.st === "in" ? "g" : "r") + " b"], [" · " + res.why, "m"]]);
-  const sy = panel(b, rx, cy, SW, "Scope · exclusions win", sl);
+  const sy = panel(b, rx, cy, SW, "Scope", sl);
   const kx = side ? rx + SW + 1 : rx, kw = side ? rw - SW - 1 : rw;
   const ensure = (k, v) => { if (S.f[k] == null) S.f[k] = v; };
   ensure("tHeader:" + id, t.header); ensure("tUa:" + id, t.ua);
@@ -822,7 +816,7 @@ SCREENS.targets = (b, x, y, w, h) => {
     [["found  ", "d"], [`${t.hosts} hosts · ${t.services} services · ${t.apps} apps`, ""]],
     [["last   ", "d"], [(() => { const s = HISTORY.find(q => q.target === id); return s ? `#${s.id} · ${s.started}` : "never scanned"; })(), ""]],
   ];
-  const ky = panel(b, kx, side ? cy : sy, kw, "Rules for this target", rl);
+  const ky = panel(b, kx, side ? cy : sy, kw, "Rules", rl);
   return Math.max(two ? y + h : ly0, side ? Math.max(sy, ky) : ky);
 };
 
@@ -842,14 +836,11 @@ SCREENS.tools = (b, x, y, w, h) => {
   const rx = two ? x + LW + 1 : x, rw = two ? w - LW - 1 : w;
   const out = S.toolOut && S.toolOut.id === tool.id ? S.toolOut.lines : null;
   const tl = [
-    [[tool.d, "m"], ["   " + (tool.real ? "works here" : "sample output in this prototype"), "d"]],
-    null,
     (b, lx, ly, lw) => { b.t(lx, ly, ">", "a b"); field(b, lx + 2, ly, lw - 12, "tool-" + tool.id, {ph:tool.ph, enter:runTool}); btn(b, lx + lw - 9, ly, "run  ↵", runTool, "pri"); },
   ];
-  if (tool.id === "scope") tl.push([["against ", "d"], [S.target, "a"], [" (the target picked on the Scan tab)", "d"]]);
-  if (tool.id === "http") tl.push([["scope: in · matched *.acme.example · adds ", "d"], [TARGETS.acme.header, "m"]]);
+  if (tool.id === "scope") tl.push([["target ", "d"], [S.target, "a"]]);
   tl.push(null);
-  if (out) out.forEach(l => tl.push(l)); else tl.push([["press run to see the result", "d"]]);
+  if (out) out.forEach(l => tl.push(l));
   const ph = two ? h : tl.length + 2;
   panel(b, rx, two ? y : cy, rw, tool.name, tl, {h:ph});
   return two ? y + h : cy + ph;
@@ -929,7 +920,7 @@ SCREENS.ai = (b, x, y, w, h) => {
   else { cy++; cx = b.segs(x + 1, cy, [["model ", "d"], [model, off ? "d" : "a"]]); }
   const cl = " clear "; btn(b, x + w - cl.length - 1, cy, "clear", () => { S.chat = []; S.sc.chat = 0; render(); });
   cy += 2;
-  if (off) { b.t(x + 1, cy, clip(`AI is off for ${S.chatTarget}: nothing from it can be sent to a model. Change it in Targets.`, w - 2), "r"); cy += 2; }
+  if (off) { b.t(x + 1, cy, `AI is off for ${S.chatTarget}`, "r"); cy += 2; }
   const iw = w - 4;
   const lines = [];
   for (const m of S.chat) {
@@ -1004,45 +995,40 @@ SCREENS.config = (b, x, y, w, h) => {
       rowsP.forEach((r, ri) => pl.push((b, lx, ly) => { if (!ri) b.t(lx, ly, "provider", "m"); let cx = lx + 10; for (const q of r) cx = chip(b, cx, ly, q.label, ap.preset === q.id, () => { ap.preset = q.id; S.f.apUrl = q.url; ap.err = ""; render(); }) + 1; }));
       pl.push((b, lx, ly, lw) => { b.t(lx, ly, "name", "m"); field(b, lx + 10, ly, Math.min(24, lw - 10), "apName", {ph:ap.preset}); });
       pl.push((b, lx, ly, lw) => { b.t(lx, ly, "base URL", "m"); field(b, lx + 10, ly, lw - 10, "apUrl", {ph:"https://your-server.example/v1"}); });
-      pl.push((b, lx, ly, lw) => { b.t(lx, ly, "API key", "m"); if (pp.local) b.t(lx + 10, ly, "runs on your machine, no key needed", "d"); else field(b, lx + 10, ly, lw - 10, "apKey", {ph:"saved to your system keychain", mask:true}); });
-      pl.push((b, lx, ly, lw) => { let bx = btn(b, lx + 10, ly, "add", addProvider, "pri"); bx = btn(b, bx + 1, ly, "cancel", () => { S.addProv = null; blurField(); render(); }); b.t(bx + 2, ly, clip(ap.err || (pp.id === "anthropic" ? "speaks the Anthropic API" : "speaks the OpenAI API"), lw - (bx + 2 - lx)), ap.err ? "r" : "d"); });
+      pl.push((b, lx, ly, lw) => { b.t(lx, ly, "API key", "m"); if (pp.local) b.t(lx + 10, ly, "not needed", "d"); else field(b, lx + 10, ly, lw - 10, "apKey", {ph:"saved to your system keychain", mask:true}); });
+      pl.push((b, lx, ly, lw) => { let bx = btn(b, lx + 10, ly, "add", addProvider, "pri"); bx = btn(b, bx + 1, ly, "cancel", () => { S.addProv = null; blurField(); render(); }); if (ap.err) b.t(bx + 2, ly, clip(ap.err, lw - (bx + 2 - lx)), "r"); });
     }
-    ry = panel(b, rx, ry, rw, "AI providers · any provider or your own OpenAI-compatible server", pl);
-    const roles = [["triage", "scores every result, runs a lot"], ["analyst", "report summaries"], ["chat", "the AI tab"], ["vision", "reads screenshots"]];
-    ry = panel(b, rx, ry, rw, "Which model does what · click to change", roles.map(([r, d]) => (b, lx, ly, lw) => {
+    ry = panel(b, rx, ry, rw, "AI providers", pl);
+    const roles = ["triage", "analyst", "chat", "vision"];
+    ry = panel(b, rx, ry, rw, "Models", roles.map(r => (b, lx, ly) => {
       b.t(lx, ly, pad(r, 9), "m"); let cx = btn(b, lx + 9, ly, "‹", () => cycleRole(r, -1)); cx = b.t(cx + 1, ly, pad(S.roles[r], 34), "a"); cx = btn(b, cx, ly, "›", () => cycleRole(r, 1));
-      if (lw - (cx - lx) > 6) b.t(cx + 2, ly, clip(d, lw - (cx + 2 - lx)), "d");
     }));
     return two ? y + h : ry;
   }
   if (S.cfg === "keys") {
-    const kl = DATA_KEYS.map(([id, n, d]) => (b, lx, ly, lw) => {
+    const kl = DATA_KEYS.map(([id, n]) => (b, lx, ly, lw) => {
       const set = S.keysSet[id]; b.t(lx, ly, set ? "●" : "○", set ? "g" : "d"); b.t(lx + 2, ly, pad(n, 15), "b");
       if (S.keyEdit === id) { field(b, lx + 18, ly, Math.max(10, lw - 18 - 9), "key-" + id, {ph:"paste key", mask:true, enter:() => saveKey(id)}); btn(b, lx + lw - 7, ly, "save", () => saveKey(id), "pri"); }
-      else { b.t(lx + 18, ly, clip(d, lw - 18 - 16), "m"); b.t(lx + lw - 16, ly, set ? "in keychain" : "", "d"); btn(b, lx + lw - (set ? 4 : 9), ly, set ? "x" : "set key", () => { if (set) { S.keysSet[id] = false; render(); } else { S.keyEdit = id; S.f["key-" + id] = ""; render(); focusField("key-" + id); } }, set ? "btn" : "btn a"); }
+      else { b.t(lx + lw - 16, ly, set ? "in keychain" : "", "d"); btn(b, lx + lw - (set ? 4 : 9), ly, set ? "x" : "set key", () => { if (set) { S.keysSet[id] = false; render(); } else { S.keyEdit = id; S.f["key-" + id] = ""; render(); focusField("key-" + id); } }, set ? "btn" : "btn a"); }
     });
-    kl.push(null, [["Keys live in your system keychain. They never go on the command line, so they don't end up in shell history.", "d"]]);
-    panel(b, rx, ry, rw, "Data source API keys", kl.map(l => Array.isArray(l) ? [[clip(l[0][0], rw - 4), "d"]] : l));
+    panel(b, rx, ry, rw, "API keys", kl);
     return two ? y + h : ry + kl.length + 2;
   }
   if (S.cfg === "speed") {
-    const sp = S.speed, rows = [["global", "max requests per second, all scans", "global", 10], ["per host", "max requests per second to one host", "perHost", 1], ["timeout", "seconds before giving up", "timeout", 1], ["retries", "on network errors", "retries", 1]];
-    const sl = rows.map(([l, d, k, step]) => (b, lx, ly, lw) => { b.t(lx, ly, pad(l, 10), "m"); let cx = btn(b, lx + 10, ly, "-", () => { sp[k] = Math.max(0, sp[k] - step); render(); }); cx = b.t(cx + 1, ly, pad(String(sp[k]), 5), "b"); cx = btn(b, cx, ly, "+", () => { sp[k] += step; render(); }); b.t(cx + 2, ly, clip(d, lw - (cx + 2 - lx)), "d"); });
-    sl.push(null, [["A target's own rate limit always wins when it's lower.", "d"], ["  Slows down by itself on 429 and 503.", "d"]]);
+    const sp = S.speed, rows = [["req/s", "global", 10], ["per host", "perHost", 1], ["timeout", "timeout", 1], ["retries", "retries", 1]];
+    const sl = rows.map(([l, k, step]) => (b, lx, ly) => { b.t(lx, ly, pad(l, 10), "m"); let cx = btn(b, lx + 10, ly, "-", () => { sp[k] = Math.max(0, sp[k] - step); render(); }); cx = b.t(cx + 1, ly, pad(String(sp[k]), 5), "b"); cx = btn(b, cx, ly, "+", () => { sp[k] += step; render(); }); });
     panel(b, rx, ry, rw, "Speed & limits", sl);
     return two ? y + h : ry + sl.length + 2;
   }
   if (S.cfg === "proxy") {
-    const pl2 = [(b, lx, ly) => check(b, lx, ly, S.proxyOn, "Send web traffic through Burp or Caido", () => { S.proxyOn = !S.proxyOn; render(); }),
-      (b, lx, ly, lw) => { b.t(lx, ly, "address", "m"); field(b, lx + 10, ly, Math.min(30, lw - 10), "proxy", {ph:"127.0.0.1:8080"}); },
-      null, [["Requests still pass the scope check first. Port scans and DNS never use the proxy.", "d"]]];
+    const pl2 = [(b, lx, ly) => check(b, lx, ly, S.proxyOn, "Use proxy (Burp / Caido)", () => { S.proxyOn = !S.proxyOn; render(); }),
+      (b, lx, ly, lw) => { b.t(lx, ly, "address", "m"); field(b, lx + 10, ly, Math.min(30, lw - 10), "proxy", {ph:"127.0.0.1:8080"}); },];
     panel(b, rx, ry, rw, "Proxy", pl2);
     return two ? y + h : ry + pl2.length + 2;
   }
-  const looks = [["forge", "Forge", "dark, amber accents"], ["paper", "Paper", "light"], ["mono", "Mono", "no colors, for any terminal"]];
+  const looks = [["forge", "Forge", "dark"], ["paper", "Paper", "light"], ["mono", "Mono", "no colors"]];
   const ll = looks.map(([id, n, d]) => (b, lx, ly, lw) => { radio(b, lx, ly, S.look === id); b.t(lx + 4, ly, pad(n, 8), S.look === id ? "b" : ""); b.t(lx + 13, ly, clip(d, lw - 13), "m"); b.zone(lx - 1, ly, lw + 2, 1, () => { S.look = id; store.set("look", id); applyLook(); render(); }); });
-  ll.push(null, [["By default the real app uses your terminal's own colors.", "d"]]);
-  panel(b, rx, ry, rw, "Look · try it", ll);
+  panel(b, rx, ry, rw, "Look", ll);
   return two ? y + h : ry + ll.length + 2;
 };
 
@@ -1079,7 +1065,7 @@ function drawOverlay(b, HH) {
       b.zone(ox + 1, ly, ow - 2, 1, () => runPal(ri));
     });
     if (!items.length) b.t(ox + 4, oy + 3, "no command matches", "m");
-    b.t(ox + 2, oy + oh - 2, clip("↑↓ move · enter run · esc close · click works too", ow - 4), "d");
+    b.t(ox + 2, oy + oh - 2, clip("↑↓ move · enter run · esc close", ow - 4), "d");
   } else if (S.overlay === "help") {
     const rows = [["1-7", "switch tab"], ["ctrl+k", "commands: tools, scans, targets, settings"], ["enter", "start scan / open / run"], ["h", "history"], ["esc", "back, or close this"], ["↑↓ j k", "move in lists"], ["← →", "report sections"], ["p  c", "pause / cancel a running scan"], ["+  -", "faster / slower"], ["", ""], ["mouse", "click tabs, buttons, rows and fields"], ["wheel", "scroll lists, the live log and chat"]];
     const ow = Math.min(64, W - 4), oh = rows.length + 4, ox = Math.floor((W - ow) / 2), oy = 3;
@@ -1091,7 +1077,7 @@ function drawOverlay(b, HH) {
     const t = TARGETS[S.target], mods = currentMods(), f = t.f || .2;
     const est = {"passive.subdomains":"10 sources, nothing sent to the target", "passive.urls":"web archives, nothing sent to the target", "dns.resolve":`~${Math.round(320 * f)} names through 4 resolvers`, "dns.brute":"5,000 words, wildcard check first", "dns.permute":`~${Math.round(900 * f)} candidates`, "scope.gate":`${t.scope.length} rules, exclusions win`, "port.scan":`~${Math.round(198 * f)} hosts × 100 ports, CDN IPs skipped`, "http.probe":`~${Math.round(61 * f)} services at ${effRate()} req/s`, "tls.inspect":"every TLS service", "tech.detect":"from responses already fetched", "takeover.check":"CNAMEs only", "js.extract":"JS files from in-scope apps", "screenshot":"one per web app", "score":"local, no traffic", "ai.triage":`top 20 results → ${S.roles.triage}`};
     const ow = Math.min(84, W - 4), oh = mods.length + 7, ox = Math.floor((W - ow) / 2), oy = 3;
-    b.clear(ox, oy, ow, oh); b.box(ox, oy, ow, oh, `Dry run · ${presetOf(S.preset).name} on ${S.target} · nothing sent yet`, "a", "a b");
+    b.clear(ox, oy, ow, oh); b.box(ox, oy, ow, oh, `Dry run · ${presetOf(S.preset).name} on ${S.target}`, "a", "a b");
     b.zone(ox, oy, ow, oh, () => {}, {hover:false});
     mods.forEach((m, i) => { b.t(ox + 3, oy + 2 + i, pad(m, 19), "a"); b.t(ox + 23, oy + 2 + i, clip(est[m] || "", ow - 26), "m"); });
     b.t(ox + 3, oy + oh - 3, clip(`every request carries ${t.header || "no extra header"} · user agent ${t.ua}`, ow - 6), "d");
@@ -1248,7 +1234,7 @@ function render() {
   ZONES = b.zones;
   if (S.hover) { const hz = zoneAt(S.hover, q => q.fn); if (hz && hz.hover !== false) for (let j = 0; j < hz.h; j++) b.style(hz.x, hz.y + j, hz.w, "hov"); }
   scr.innerHTML = toHtml(b);
-  $("#wtitle").textContent = `~/hunting — reconforge — ${W}×${HF}`;
+  $("#wtitle").textContent = "~/hunting — reconforge";
   placeKbd();
 }
 function cellAt(e) { const r = scr.getBoundingClientRect(); return {x:Math.floor((e.clientX - r.left - PADL) / CW), y:Math.floor((e.clientY - r.top - PADT) / LH)}; }
