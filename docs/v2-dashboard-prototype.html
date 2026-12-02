@@ -120,8 +120,8 @@ const LEVELS = ["passive", "light", "normal", "deep"];
 const PRESETS = [
   {id:"passive", name:"Passive", short:"no traffic to the target", mods:["passive.subdomains","passive.urls","score"], est:"~40 s"},
   {id:"quick", name:"Quick", short:"live hosts, web on 80/443", mods:["passive.subdomains","dns.resolve","scope.gate","http.probe","tech.detect","score"], est:"~2 min"},
-  {id:"standard", name:"Standard", short:"top 100 ports, web, TLS, AI", mods:["passive.subdomains","dns.resolve","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","score","ai.triage"], est:"~6 min"},
-  {id:"deep", name:"Deep", short:"brute force, 1000 ports, JS", mods:["passive.subdomains","passive.urls","dns.resolve","dns.brute","dns.permute","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","js.extract","screenshot","score","ai.triage"], est:"~40 min", lvl:3},
+  {id:"standard", name:"Standard", short:"top 100 ports, web, TLS", mods:["passive.subdomains","dns.resolve","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","score"], est:"~6 min"},
+  {id:"deep", name:"Deep", short:"brute force, 1000 ports, JS", mods:["passive.subdomains","passive.urls","dns.resolve","dns.brute","dns.permute","scope.gate","port.scan","http.probe","tls.inspect","tech.detect","takeover.check","js.extract","screenshot","score"], est:"~40 min", lvl:3},
   {id:"custom", name:"Custom", short:"pick steps", mods:null, est:"depends"},
 ];
 const presetOf = id => PRESETS.find(p => p.id === id);
@@ -228,7 +228,7 @@ let nextId = 143;
 const RUNNING = [];
 const S = {
   view:"scan", reportId:142, rtab:"summary",
-  target:"acme", preset:"standard", custom:new Set(["passive.subdomains","dns.resolve","scope.gate","http.probe","score"]), aiTriage:true, shots:false, rate:10,
+  target:"acme", preset:"standard", custom:new Set(["passive.subdomains","dns.resolve","scope.gate","http.probe","score"]), aiTriage:false, shots:false, rate:10,
   ntOpen:false, ntErr:"",
   runSel:143, cancelAsk:false,
   hTarget:"all", hStatus:"any", hSel:0, hostSel:0,
@@ -392,7 +392,8 @@ function scopeCheck(input, rules) {
 function currentMods() {
   const t = TARGETS[S.target];
   let mods = S.preset === "custom" ? MOD_ORDER.filter(m => S.custom.has(m) || m === "scope.gate") : [...presetOf(S.preset).mods];
-  if (!S.aiTriage || t.ai === "off") mods = mods.filter(m => m !== "ai.triage");
+  if (S.preset !== "custom" && S.aiTriage) mods.push("ai.triage");
+  if (t.ai === "off") mods = mods.filter(m => m !== "ai.triage");
   if (S.preset !== "custom" && S.shots && !mods.includes("screenshot") && mods.includes("http.probe")) mods.splice(mods.indexOf("score"), 0, "screenshot");
   return mods;
 }

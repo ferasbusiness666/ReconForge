@@ -21,6 +21,7 @@ ReconForge v2 is a clean rewrite. It ships as one fast binary with a full termin
 | 8 | Dashboard style | **A real terminal UI**: character grid, box-drawing borders, `[x]` checkboxes, `( )` radio buttons, status bar. No web-style cards or buttons. | It's a CLI tool, so the prototype shows exactly what the Go app will draw. |
 | 9 | Simpler layout | **7 tabs**: Scan, Running, History, Targets, Tools, AI, Settings. **Inbox dropped**; new findings are marked *new* in History and reports. **Assets merged** into the report's Hosts tab. | Fewer places to look; each screen has one job. |
 | 10 | Mouse | **Full mouse support**: click tabs, buttons, rows and fields; the wheel scrolls lists, the live log and chat. Every action also has a key. | Bubble Tea mouse events, with click areas tracked by a zone helper (for example `lrstanley/bubblezone`). |
+| 11 | AI is optional | **Everything works without AI**: discovery, scanning, scope checks, rule-based scoring, what-changed diffs and reports. AI is an add-on: triage explanations, report summaries, the copilot chat. No pipeline uses it unless you tick **AI triage**. | Many users have no AI key, and some targets forbid sending data to one. |
 
 ## Topics
 
